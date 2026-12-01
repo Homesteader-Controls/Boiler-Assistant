@@ -38,10 +38,13 @@ void ota_clearActive() {
     otaActive = false;
 }
 
+// Homesteader update service: releases published by this repository
+// (Homesteader-Controls/Boiler-Assistant). Never point a Homesteader build at
+// the upstream prairiewillow-rgb repository; its users run a separate channel.
 static const char OTA_HOST[]         = "raw.githubusercontent.com";
-static const char OTA_VERSION_PATH[] = "/prairiewillow-rgb/Boiler-Assistant/main/firmware-releases/version.txt";
+static const char OTA_VERSION_PATH[] = "/Homesteader-Controls/Boiler-Assistant/main/firmware-releases/version.txt";
 // The modem truncates commands at MAX_BUFF_SIZE (128), so the URL and local path are kept short.
-static const char OTA_FILE_URL[]     = "https://raw.githubusercontent.com/prairiewillow-rgb/Boiler-Assistant/main/fw.ota";
+static const char OTA_FILE_URL[]     = "https://raw.githubusercontent.com/Homesteader-Controls/Boiler-Assistant/main/fw.ota";
 static const char OTA_LOCAL_PATH[]   = "/u.bin";
 
 static const unsigned long OTA_HTTP_TIMEOUT_MS     = 10000UL;
