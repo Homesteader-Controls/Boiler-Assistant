@@ -1,0 +1,12 @@
+# Firmware sources keep LF line endings on every OS. The dashboard pages are
+# string literals whose exact length and hash are checked at compile time
+# (static_assert in WiFiAPI.cpp), so a CRLF checkout on Windows fails to build.
+*.ino  text eol=lf
+*.cpp  text eol=lf
+*.c    text eol=lf
+*.h    text eol=lf
+*.yml  text eol=lf
+
+# Released firmware is published byte-for-byte; never convert it.
+*.bin  binary
+*.ota  binary
