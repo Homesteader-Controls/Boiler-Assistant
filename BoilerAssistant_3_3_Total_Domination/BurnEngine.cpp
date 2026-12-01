@@ -549,19 +549,21 @@ int burnengine_compute() {
     bool tankFault = true;
     double tankF = NAN;
 
-    // Auto Tank requires a valid tank probe; Continuous mode does not.
-    if (sys.controlMode == RUNMODE_AUTO_TANK) {
-        if (sys.waterProbeCount > 0) {
-            uint8_t tankProbe = sys.probeRoleMap[PROBE_TANK];
-            if (tankProbe < sys.waterProbeCount) {
-                tankF = sys.waterTempF[tankProbe];
-                if (now - sys.waterTempLastGoodMs[tankProbe] > 3000UL) {
-                    tankF = NAN;
-                }
+    // Read the tank probe in every mode. Auto Tank requires it; Continuous
+    // mode does not, but a fitted probe still enforces the high limit below.
+    if (sys.waterProbeCount > 0) {
+        uint8_t tankProbe = sys.probeRoleMap[PROBE_TANK];
+        if (tankProbe < sys.waterProbeCount) {
+            tankF = sys.waterTempF[tankProbe];
+            if (now - sys.waterTempLastGoodMs[tankProbe] > 3000UL) {
+                tankF = NAN;
             }
-            tankFault = isnan(tankF);
         }
+        tankFault = isnan(tankF);
+    }
 
+    // Only Auto Tank treats a missing tank probe as a fault.
+    if (sys.controlMode == RUNMODE_AUTO_TANK) {
         if (sensorFaultConfirmed(tankFault, tankFaultSinceMs, now,
                                  TANK_FAULT_CONFIRM_MS)) {
             sys.safetyState = SAFETY_SENSOR_FAULT;

@@ -309,6 +309,41 @@ TEST(continuous_mode_runs_without_a_tank_probe) {
     CHECK(rig.damperOpen());
 }
 
+// Continuous mode relies on the boiler's own controls to cut power, but a
+// fitted tank probe still enforces the controller's own high limit.
+TEST(continuous_mode_stops_at_tank_high_limit_when_probe_fitted) {
+    Rig rig(RUNMODE_CONTINUOUS);
+    rig.fitTank(160);
+    rig.reachHold();
+    CHECK(sys.burnState == BURN_HOLD);
+    rig.tankF = 190;  // TANK_HARD_LIMIT_F
+    rig.step();
+    CHECK(sys.safetyState == SAFETY_HIGHTEMP);
+    CHECK(sys.burnState == BURN_IDLE);
+    CHECK(rig.fan == 0);
+    CHECK(!rig.damperOpen());
+    rig.tankF = 150;  // cooled: Continuous must not restart on its own
+    rig.runFor(60000);
+    CHECK(sys.safetyState == SAFETY_HIGHTEMP);
+    CHECK(rig.fan == 0);
+    CHECK(!rig.damperOpen());
+    burnengine_resetAlarms();
+    rig.step();
+    CHECK(sys.safetyState == SAFETY_OK);
+    CHECK(sys.burnState == BURN_BOOST);
+}
+
+TEST(continuous_mode_keeps_running_when_its_tank_probe_fails) {
+    Rig rig(RUNMODE_CONTINUOUS);
+    rig.fitTank(160);
+    rig.reachHold();
+    rig.tankWorking = false;
+    rig.runFor(120000);  // well past the 60 s Auto Tank fault confirmation
+    CHECK(sys.safetyState == SAFETY_OK);
+    CHECK(sys.burnState == BURN_HOLD);
+    CHECK(rig.damperOpen());
+}
+
 /* ------------------------------------------------------------------ */
 /*  Fan control                                                        */
 /* ------------------------------------------------------------------ */
