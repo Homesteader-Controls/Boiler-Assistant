@@ -318,7 +318,7 @@ static void showBootScreen() {
     delay(800);
 
     char versionLine[21];
-    snprintf(versionLine, sizeof(versionLine), "       V%-13s", FW_VERSION);
+    snprintf(versionLine, sizeof(versionLine), "    V%s %s", FW_VERSION, FW_CODENAME);
     lcd4("      WELCOME       ", nameLine, "  LOADING SYSTEMS   ", versionLine);
     delay(700);
 }
@@ -770,7 +770,7 @@ static void ui_showOtaStatus() {
 
 static void ui_showOtaConfirm() {
     char l1[21], l2[21];
-    snprintf(l1, 21, "NEW FIRMWARE V%s", ota_latestVersion());
+    snprintf(l1, 21, "UPDATE: V%s", ota_latestVersion());
     snprintf(l2, 21, "THIS: V%s", ota_currentVersion());
     lcd4(l1, l2, "BOILER WILL IDLE   ", "A:UPDATE  B:CANCEL ");
 }

@@ -30,15 +30,20 @@ SKETCH = ROOT / "BoilerAssistant_3_3_Total_Domination"
 TOOLS = ROOT / "tools" / "dashboard"
 OUTPUT = SKETCH / "DashboardGz.h"
 
-TOKEN = re.compile(r'R"([^(]*)\((.*?)\)\1"|#include "([^"]+)"|\bFW_VERSION\b', re.S)
+MACROS = ("FW_VERSION", "FW_CODENAME")  # string macros from Version.h spliced into the page
+TOKEN = re.compile(r'R"([^(]*)\((.*?)\)\1"|#include "([^"]+)"|\b(' + "|".join(MACROS) + r')\b', re.S)
+
+
+def version_macros():
+    text = (SKETCH / "Version.h").read_text(encoding="utf-8")
+    return {name: re.search(rf'#define {name} "([^"]*)"', text).group(1) for name in MACROS}
 
 
 def fw_version():
-    text = (SKETCH / "Version.h").read_text(encoding="utf-8")
-    return re.search(r'#define FW_VERSION "([^"]+)"', text).group(1)
+    return version_macros()["FW_VERSION"]
 
 
-def pieces(name, version):
+def pieces(name, macros):
     """Yield DASHBOARD_HTML's literal pieces in compile order, following #includes."""
     text = (SKETCH / name).read_text(encoding="utf-8")
     if name == "DashboardHTML.h":
@@ -47,16 +52,16 @@ def pieces(name, version):
         text = text[start:end]
     for match in TOKEN.finditer(text):
         if match.group(3):
-            yield from pieces(match.group(3), version)
-        elif match.group(0) == "FW_VERSION":
-            yield version
+            yield from pieces(match.group(3), macros)
+        elif match.group(4):
+            yield macros[match.group(4)]
         else:
             yield match.group(2)
 
 
 def assemble():
     """Return DASHBOARD_HTML exactly as the compiler sees it (without the NUL)."""
-    return "".join(pieces("DashboardHTML.h", fw_version())).encode("utf-8")
+    return "".join(pieces("DashboardHTML.h", version_macros())).encode("utf-8")
 
 
 def fnv1a(data):

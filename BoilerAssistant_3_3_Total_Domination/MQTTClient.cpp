@@ -22,6 +22,7 @@ void mqtt_loop() {}
 #include "SystemData.h"
 #include "WiFiProvisioning.h"
 #include "RuntimeWiFiClient.h"
+#include "Version.h"
 
 extern const char* prov_mqtt_server;
 extern const char* prov_mqtt_user;
@@ -125,7 +126,7 @@ static void publishDiscovery() {
     device["name"] = "Boiler Assistant";
     device["mf"] = "Karl";
     device["mdl"] = "UNO R4 WiFi";
-    device["sw"] = "3.4";
+    device["sw"] = FW_VERSION;
     if (publishJson(topic, doc, true)) ++discoveryIndex;
 }
 
