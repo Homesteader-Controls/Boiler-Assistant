@@ -48,7 +48,7 @@ constexpr uint32_t dashboardFnv1a(const char* s, size_t n) {
 }
 static_assert(sizeof(DASHBOARD_HTML) == DASHBOARD_SOURCE_LENGTH + 1 &&
               dashboardFnv1a(DASHBOARD_HTML, DASHBOARD_SOURCE_LENGTH) == DASHBOARD_SOURCE_FNV1A,
-              "DashboardGz.h is stale: run tools\\make_dashboard_gz.ps1");
+              "DashboardGz.h is stale: run python tools/make_dashboard_gz.py");
 
 /* ============================================================
  *  WiFi Credentials (from provisioning)

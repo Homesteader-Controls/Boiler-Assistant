@@ -14,7 +14,8 @@
 // all API calls share one queue through JSON consumption (15s timeout).
 // Settings and history are cached for 60s; local animations do not use HTTP.
 // Served from DashboardGz.h (gzip). This source copy is only checked at compile
-// time and is not linked; run tools\make_dashboard_gz.ps1 after editing.
+// time and is not linked; run python tools/make_dashboard_gz.py after editing
+// any dashboard page or changing FW_VERSION (the What's New page shows it).
 constexpr char DASHBOARD_HTML[] PROGMEM = R"rawliteral(
 <!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

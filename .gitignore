@@ -1,0 +1,2 @@
+# Pinned dashboard minifier (installed by tools/make_dashboard_gz.py via npm ci)
+tools/dashboard/node_modules/

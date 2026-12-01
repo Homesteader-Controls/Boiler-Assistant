@@ -1,7 +1,7 @@
 /*
  * Boiler Assistant - SD Log Dashboard (v3.4.0 "Total Domination")
  * Adjacent string literal included by DashboardHTML.h.
- * After editing any dashboard file, run tools\make_dashboard_gz.ps1.
+ * After editing any dashboard file, run python tools/make_dashboard_gz.py.
  * Maintainer: Karl | License: CC BY-NC-SA 4.0
  */
 R"sdloghtml(
