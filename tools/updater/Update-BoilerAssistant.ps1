@@ -132,9 +132,32 @@ if ($DryRun) {
     exit 0
 }
 
+# The UNO R4 WiFi sometimes misses the automatic switch into upload mode
+# ("No device found"), so retry once; after that, have the user put the board
+# into upload mode by hand. A failed upload leaves the board blank but
+# undamaged: its bootloader is protected, and the next good upload restores it.
+function Invoke-Upload {
+    & $cli --config-file $cliConfig upload --fqbn $fqbn --port $Port --input-file $release.Path | Out-Host
+    return $LASTEXITCODE
+}
+
 Write-Host "Uploading Boiler Assistant $($release.Version) to $Port ..." -ForegroundColor Yellow
-& $cli --config-file $cliConfig upload --fqbn $fqbn --port $Port --input-file $release.Path
-if ($LASTEXITCODE -ne 0) { throw "Upload failed with exit code $LASTEXITCODE." }
+$code = Invoke-Upload
+if ($code -ne 0) {
+    Write-Host 'The board did not answer. Trying again in 5 seconds...' -ForegroundColor DarkYellow
+    Start-Sleep -Seconds 5
+    $code = Invoke-Upload
+}
+while ($code -ne 0 -and -not $NoPrompt) {
+    Write-Host ''
+    Write-Host 'The upload did not complete. Put the board into upload mode by hand:' -ForegroundColor Red
+    Write-Host '  1. Unplug the USB cable, wait 5 seconds, and plug it back in.'
+    Write-Host '  2. Press the RESET button twice quickly. The orange L LED fades in and out.'
+    Write-Host 'Then press Enter to try again, or close this window to stop.'
+    Read-Host | Out-Null
+    $code = Invoke-Upload
+}
+if ($code -ne 0) { throw "Upload failed with exit code $code." }
 
 Write-Host ''
 Write-Host 'Update completed successfully.' -ForegroundColor Green

@@ -42,6 +42,7 @@
 #include "WiFiProvisioning.h"
 #include "OTAUpdater.h"
 #include "PushNotify.h"
+#include "Version.h"
 
 /* ============================================================
  *  COMPATIBILITY SHIMS (v2.2 -> v3.3.6)
@@ -110,7 +111,7 @@ void setup() {
     fan_dimmer_init();
 
     Serial.println();
-    Serial.println("=== Boiler Assistant v3.4.0 Boot ===");
+    Serial.println("=== Boiler Assistant v" FW_VERSION " " FW_CODENAME " Boot ===");
     watchdog_bootReport();
 
     i2cbus_init();

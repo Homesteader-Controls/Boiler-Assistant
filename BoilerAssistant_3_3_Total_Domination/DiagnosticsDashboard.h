@@ -47,7 +47,7 @@ text('diagnosticCodes',diagnosticCodes(s).join('\n'));
 }
 function diagnosticReport(s){
 const fields=['fan_diag','burn_state_text','safety_text','fan_demand','fan_final','exhaust_raw','exhaust_smooth','tank_temp','exhaust_sensor_ok','tank_sensor_ok','wifi_ok','rssi','loop_last_ms','loop_max_ms','network_last_ms','network_max_ms'];
-return ['Boiler Assistant 3.3.12 diagnostics',new Date().toISOString(),'Software observations only; not fan-speed or mains-wiring verification.',...diagnosticCodes(s),...(s?fields.filter(k=>Object.prototype.hasOwnProperty.call(s,k)).map(k=>k+': '+s[k]):[])].join('\n');
+return ['Boiler Assistant )diagnostics" FW_VERSION R"diagnostics( )diagnostics" FW_CODENAME R"diagnostics( diagnostics',new Date().toISOString(),'Software observations only; not fan-speed or mains-wiring verification.',...diagnosticCodes(s),...(s?fields.filter(k=>Object.prototype.hasOwnProperty.call(s,k)).map(k=>k+': '+s[k]):[])].join('\n');
 }
 function prepareDiagnosticReport(){
 const report=document.getElementById('diagnosticReport');

@@ -61,9 +61,22 @@ OPEN THE DASHBOARD
 
 IF THE UPDATE FAILS
 
-- Confirm that Arduino IDE and Serial Monitor are closed.
-- Try another USB port.
-- Press the UNO R4 WiFi reset button once and run the updater again.
+The updater retries once by itself. If the upload still fails, it asks you
+to put the board into upload mode by hand:
+
+1. Unplug the USB cable, wait 5 seconds, and plug it back in.
+2. Press the UNO R4 WiFi RESET button twice quickly. The orange L LED next
+   to the USB connector slowly fades in and out.
+3. Press Enter in the updater window to try again.
+
+A failed or interrupted upload leaves the controller blank (the LCD shows
+nothing) until an upload succeeds. The board is not damaged: its bootloader
+is protected, and the next successful upload restores it.
+
+Also check:
+
+- Arduino IDE and any Serial Monitor are closed.
+- The cable is a USB data cable; try another USB port.
 - If asked, check Windows Device Manager for the correct COM port.
 - Do not unplug the controller while an upload is in progress.
 
