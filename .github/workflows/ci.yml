@@ -1,0 +1,14 @@
+# Builds and tests every push and pull request. Publishes nothing:
+# releases go through release.yml.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml

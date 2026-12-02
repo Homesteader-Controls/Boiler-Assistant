@@ -1,0 +1,95 @@
+# Shared build: host tests, dashboard check, UNO R4 firmware, OTA file.
+# Used by ci.yml (every push) and release.yml. Never publishes anything.
+name: Build and test
+
+on:
+  workflow_call:
+    outputs:
+      version:
+        description: FW_VERSION from Version.h
+        value: ${{ jobs.firmware.outputs.version }}
+      codename:
+        description: FW_CODENAME from Version.h
+        value: ${{ jobs.firmware.outputs.codename }}
+
+permissions:
+  contents: read
+
+env:
+  SKETCH: BoilerAssistant_3_3_Total_Domination
+  FQBN: arduino:renesas_uno:unor4wifi
+  PLATFORM: arduino:renesas_uno@1.6.0   # keep in step with tools/updater/make_updater.py
+  FLASH_LIMIT: 245760                   # UNO R4 app region: 256 KB minus the 16 KB bootloader
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Host tests (burn engine and fan control)
+        run: python3 tools/run_tests.py
+      - name: Dashboard matches its source
+        run: python3 tools/make_dashboard_gz.py --check
+
+  firmware:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      codename: ${{ steps.version.outputs.codename }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Read the version
+        id: version
+        run: |
+          echo "version=$(grep -oP '#define FW_VERSION "\K[^"]+' "$SKETCH/Version.h")" >> "$GITHUB_OUTPUT"
+          echo "codename=$(grep -oP '#define FW_CODENAME "\K[^"]+' "$SKETCH/Version.h")" >> "$GITHUB_OUTPUT"
+
+      - uses: arduino/setup-arduino-cli@v2
+        with:
+          version: 1.6.0
+
+      - name: Install the UNO R4 platform and pinned libraries
+        run: |
+          arduino-cli core update-index
+          arduino-cli core install "$PLATFORM"
+          arduino-cli lib install --no-deps \
+            "OneWire@2.3.8" "DallasTemperature@4.0.6" \
+            "Adafruit BME280 Library@2.3.0" "Adafruit Unified Sensor@1.1.15" \
+            "Adafruit MAX31855 library@1.4.2" "Adafruit BusIO@1.17.4" \
+            "LiquidCrystal_PCF8574@2.3.0" "ArduinoMqttClient@0.1.8" "ArduinoJson@7.4.3"
+
+      - name: Compile
+        run: arduino-cli compile --fqbn "$FQBN" --output-dir build --build-path build/tmp "$SKETCH"
+
+      - name: Report flash use
+        run: |
+          size_tool="$(find ~/.arduino15/packages/arduino/tools/arm-none-eabi-gcc -name arm-none-eabi-size -type f | head -1)"
+          used=$("$size_tool" -A "build/tmp/$SKETCH.ino.elf" | awk '/^\.text/{t=$2} /^\.data /{d=$2} END{print t+d}')
+          echo "UNO R4 flash: $used of $FLASH_LIMIT bytes, $((FLASH_LIMIT - used)) free"
+          echo "### UNO R4 flash: $used of $FLASH_LIMIT bytes ($((FLASH_LIMIT - used)) free)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Convert to the OTA format
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet crccheck==1.3.1
+          git clone --quiet --depth 1 --branch 2.10.0 https://github.com/arduino-libraries/ArduinoIoTCloud.git "$RUNNER_TEMP/iotcloud"
+          cd "$RUNNER_TEMP/iotcloud/extras/tools"
+          gcc -shared -fPIC -o lzss.so lzss.c
+          "$RUNNER_TEMP/venv/bin/python" lzss.py --encode "$GITHUB_WORKSPACE/build/$SKETCH.ino.bin" "$RUNNER_TEMP/fw.lzss"
+          "$RUNNER_TEMP/venv/bin/python" bin2ota.py UNOR4WIFI "$RUNNER_TEMP/fw.lzss" "$GITHUB_WORKSPACE/build/fw.ota"
+
+      - name: Name the release files
+        run: |
+          v="${{ steps.version.outputs.version }}"
+          mkdir -p dist
+          cp "build/$SKETCH.ino.bin" "dist/BoilerAssistant_$v.bin"
+          cp build/fw.ota "dist/BoilerAssistant_$v.ota"
+          (cd dist && sha256sum "BoilerAssistant_$v.bin" > "BoilerAssistant_$v.bin.sha256")
+          ls -l dist
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: firmware
+          path: dist/
+          if-no-files-found: error

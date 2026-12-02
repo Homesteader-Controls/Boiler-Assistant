@@ -7,6 +7,11 @@
 *.h    text eol=lf
 *.yml  text eol=lf
 
+# The Windows USB updater ships CRLF files: cmd.exe misreads LF-only batch files.
+tools/updater/*.cmd  text eol=crlf
+tools/updater/*.ps1  text eol=crlf
+tools/updater/*.txt  text eol=crlf
+
 # Released firmware is published byte-for-byte; never convert it.
 *.bin  binary
 *.ota  binary

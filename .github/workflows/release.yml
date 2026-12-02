@@ -1,0 +1,111 @@
+# Manual release. Builds the firmware, OTA file and Windows USB updater and
+# keeps them as run artifacts. Controllers are offered the release only when
+# "publish" is ticked: that commits it to the update service
+# (firmware-releases/ and fw.ota on main) and creates a GitHub release.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish to the Homesteader update service (controllers will be offered this version)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Publishing rules
+        if: inputs.publish
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Publish only from main (this run is on $GITHUB_REF)."
+            exit 1
+          fi
+          new=$(grep -oP '#define FW_VERSION "\K[^"]+' BoilerAssistant_3_3_Total_Domination/Version.h)
+          old=$(tr -d '[:space:]' < firmware-releases/version.txt)
+          python3 - "$new" "$old" <<'EOF'
+          import sys
+          new, old = sys.argv[1], sys.argv[2]
+          if tuple(map(int, new.split("."))) <= tuple(map(int, old.split("."))):
+              sys.exit(f"::error::Version.h ({new}) must be newer than the published {old}: "
+                       "controllers only install a newer version.")
+          print(f"Publishing {new} over {old}.")
+          EOF
+
+  build:
+    needs: check
+    uses: ./.github/workflows/build.yml
+
+  updater:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: arduino/setup-arduino-cli@v2
+        with:
+          version: 1.6.0
+      - uses: actions/download-artifact@v8
+        with:
+          name: firmware
+          path: dist
+      - name: Build the USB updater
+        shell: pwsh
+        run: |
+          $v = '${{ needs.build.outputs.version }}'
+          $cli = (Get-Command arduino-cli).Source
+          python tools/updater/make_updater.py --firmware "dist/BoilerAssistant_$v.bin" --version $v --out updater --arduino-cli $cli
+      - uses: actions/upload-artifact@v7
+        with:
+          name: updater
+          path: updater/
+          if-no-files-found: error
+
+  publish:
+    needs: [build, updater]
+    if: inputs.publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: firmware
+          path: dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: updater
+          path: dist
+      - name: Publish to the update service and create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          CODENAME: ${{ needs.build.outputs.codename }}
+        run: |
+          set -euo pipefail
+          # The update service holds only the current release. Controllers read
+          # version.txt and fw.ota; the USB updater reads the .bin and .sha256.
+          git rm -q --ignore-unmatch 'firmware-releases/*.bin' 'firmware-releases/*.bin.sha256'
+          cp "dist/BoilerAssistant_$VERSION.bin" "dist/BoilerAssistant_$VERSION.bin.sha256" firmware-releases/
+          echo "$VERSION" > firmware-releases/version.txt
+          cp "dist/BoilerAssistant_$VERSION.ota" fw.ota
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add firmware-releases fw.ota
+          git commit -m "Release $VERSION $CODENAME"
+          git push
+          gh release create "v$VERSION" --target "$(git rev-parse HEAD)" \
+            --title "Boiler Assistant $VERSION $CODENAME" \
+            --notes "Install it from the controller's firmware update menu (over Wi-Fi), or over USB with BoilerAssistant-Updater-$VERSION.zip: unzip it and run Update-BoilerAssistant.cmd." \
+            "dist/BoilerAssistant_$VERSION.bin" "dist/BoilerAssistant_$VERSION.bin.sha256" \
+            "dist/BoilerAssistant_$VERSION.ota" "dist/BoilerAssistant-Updater-$VERSION.zip"
