@@ -14,15 +14,25 @@ uint16_t matrixtext_width(const char* text) {
     return (uint16_t)(strlen(text) * MATRIX_CHAR_WIDTH);
 }
 
+// Pixel column `column` of the text, counted from its left edge.
+static uint8_t textColumn(const char* text, size_t length, int32_t column) {
+    if (column < 0) return 0;
+    size_t index = (size_t)column / MATRIX_CHAR_WIDTH;
+    uint8_t part = (uint8_t)(column % MATRIX_CHAR_WIDTH);
+    if (index >= length || part >= MATRIX_FONT_WIDTH) return 0;
+    return (uint8_t)(glyphColumn(text[index], part) << MATRIX_TEXT_TOP_ROW);
+}
+
 void matrixtext_render(const char* text, int16_t offset, uint8_t* columns, uint8_t width) {
     size_t length = strlen(text);
-    for (uint8_t x = 0; x < width; ++x) {
-        int16_t column = offset + x;
-        size_t index = (size_t)column / MATRIX_CHAR_WIDTH;
-        uint8_t part = (uint8_t)(column % MATRIX_CHAR_WIDTH);
-        bool drawn = column >= 0 && index < length && part < MATRIX_FONT_WIDTH;
-        columns[x] = drawn ? (uint8_t)(glyphColumn(text[index], part) << MATRIX_TEXT_TOP_ROW) : 0;
-    }
+    for (uint8_t x = 0; x < width; ++x) columns[x] = textColumn(text, length, (int32_t)offset + x);
+}
+
+void matrixtext_renderLoop(const char* text, uint16_t offset, uint8_t gap, uint8_t* columns, uint8_t width) {
+    size_t length = strlen(text);
+    uint32_t period = (uint32_t)length * MATRIX_CHAR_WIDTH + gap;
+    for (uint8_t x = 0; x < width; ++x)
+        columns[x] = period ? textColumn(text, length, (int32_t)(((uint32_t)offset + x) % period)) : 0;
 }
 
 void matrixtext_toGrayscale(const uint8_t columns[12], uint8_t level, uint8_t frame[MATRIX_GRAYSCALE_BYTES]) {

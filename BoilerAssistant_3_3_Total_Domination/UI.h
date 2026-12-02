@@ -38,4 +38,15 @@ void ui_handleKey(char key, double exhaustF, int fanPercent);
  */
 void ui_showScreen(UIState st, double exhaustF, int fanPercent);
 
+/**
+ * For the front panel accessories (Panel.h).
+ *
+ * ui_alertActive(): an alarm is waiting to be reset with '*'.
+ * ui_lcdOnline():   the LCD is connected and working.
+ * ui_wake():        input without a key (turning the knob) wakes the LCD.
+ */
+bool ui_alertActive();
+bool ui_lcdOnline();
+void ui_wake();
+
 #endif // UI_H

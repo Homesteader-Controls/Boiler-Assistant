@@ -26,17 +26,17 @@ void modulino_beginBus();
 bool modulino_knobBegin();
 bool modulino_knobRead(int16_t& position, bool& pressed);
 
-// Buzzer: plays hz for ms milliseconds; hz 0 silences it.
+// Buzzer: plays hz for ms milliseconds; hz 0 silences it. tone() returns
+// false if the Buzzer did not answer.
 bool modulino_buzzerBegin();
-void modulino_buzzerTone(uint32_t hz, uint32_t ms);
+bool modulino_buzzerTone(uint32_t hz, uint32_t ms);
 
 // LED Matrix (blue LEDs), landscape: show() takes 12 columns from the left,
-// one byte each, bit 0 the top row (as MatrixText.h draws them). The node
-// runs in its grayscale mode so the blue can be dimmed: setLevel() takes 1
-// (dimmest) to 15 (full, the default) for lit pixels. On the bench, full
-// brightness was the closest match to the red board matrix.
+// one byte each, bit 0 the top row (as MatrixText.h draws them). It runs in
+// the node's on/off mode, at full brightness: the closest match to the red
+// board matrix on the bench. (The node can also dim; see
+// matrixtext_toGrayscale().)
 bool modulino_matrixBegin();
-void modulino_matrixSetLevel(uint8_t level);
 bool modulino_matrixShow(const uint8_t frame[MATRIX_FRAME_BYTES]);
 
 #endif

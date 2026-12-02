@@ -25,11 +25,13 @@ SOURCES = [
     TESTS / "TestMain.cpp",
     TESTS / "test_burn_control.cpp",
     TESTS / "test_matrix_text.cpp",
+    TESTS / "test_panel_logic.cpp",
     TESTS / "host" / "FakeBoard.cpp",
     SKETCH / "BurnEngine.cpp",
     SKETCH / "FanControl.cpp",
     SKETCH / "SystemData.cpp",
     SKETCH / "MatrixText.cpp",
+    SKETCH / "PanelLogic.cpp",
 ]
 EXE = BUILD / ("firmware_tests" + (".exe" if os.name == "nt" else ""))
 

@@ -17,6 +17,7 @@
 #include "Version.h"
 #include "I2CBus.h"
 #include "FanDimmer.h"
+#include "Panel.h"
 #include <Arduino.h>
 #include <Wire.h>
 #include <LiquidCrystal_PCF8574.h>
@@ -202,9 +203,15 @@ static bool lcdEnsureReady() {
     return true;
 }
 
+bool ui_alertActive() { return lcdAlertActive(); }
+bool ui_lcdOnline() { return lcdOnline; }
+void ui_wake() { lcdLastActivityMs = millis(); }
+
 static void lcd4(const char* l1, const char* l2, const char* l3, const char* l4) {
+    panel_show(l1, l2, l3, l4);  // LED matrices, if connected
     if (!lcdEnsureReady()) return;
     const char* lines[4] = { l1, l2, l3, l4 };
+    char marker = panel_lcdMarker();  // key selected with the knob
     for (int i = 0; i < 4; i++) {
         char padded[21];
         memset(padded, ' ', 20);
@@ -212,6 +219,11 @@ static void lcd4(const char* l1, const char* l2, const char* l3, const char* l4)
         size_t length = 0;
         while (length < 20 && lines[i][length] != '\0') ++length;
         memcpy(padded, lines[i], length);
+        if (i == 3 && marker) {
+            padded[17] = '[';
+            padded[18] = marker;
+            padded[19] = ']';
+        }
         if (!lcdLineValid[i] || memcmp(padded, lcdLast[i], 20) != 0) {
             lcdRef->setCursor(0, i);
             lcdRef->print("                    ");
@@ -886,7 +898,8 @@ void ui_handleKey(char k, double exhaustF, int fanPercent)
 {
     if (!k) return;
 
-    bool waking = !lcdAlertActive() &&
+    // Only a dark LCD swallows the first key (no LCD: the matrices are on).
+    bool waking = lcdOnline && !lcdAlertActive() &&
                   millis() - lcdLastActivityMs >= LCD_SLEEP_MS;
     lcdLastActivityMs = millis();
     lcdEnsureReady();

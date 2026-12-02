@@ -22,6 +22,10 @@ uint16_t matrixtext_width(const char* text);
 // offset starts the text further right, so it can scroll in from the edge.
 void matrixtext_render(const char* text, int16_t offset, uint8_t* columns, uint8_t width);
 
+// The same, but the text repeats with `gap` blank pixels after each copy, so
+// it can scroll round continuously. Offset 0 is the start of the text.
+void matrixtext_renderLoop(const char* text, uint16_t offset, uint8_t gap, uint8_t* columns, uint8_t width);
+
 // Grayscale frames for the Modulino LED Matrix: 8 rows of 12 pixels from the
 // top left, two pixels per byte with the left one in the high nibble, 0 off
 // to 15 brightest.

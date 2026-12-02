@@ -33,6 +33,7 @@
 #include "FanControl.h"
 #include "FanDimmer.h"
 #include "Keypad_I2C.h"
+#include "Panel.h"
 #include "I2CBus.h"
 #include "Pinout.h"
 
@@ -130,6 +131,7 @@ void setup() {
     fancontrol_init();
     keypad_init(Wire);
     ui_init();
+    panel_init();   // LED matrices, Modulino Knob and Buzzer, if connected
 
     // Optional SD card: a missing card is reported, never fatal.
     datalogger_init();
@@ -163,10 +165,12 @@ void loop() {
     // 0) Keypad
     watchdog_stage(WD_KEYPAD);
     char k = keypad_read();
+    if (!k) k = panel_readKey();
     if (k) {
         double rawExhKey = exhaust_readF_cached();
         double smoothedKeyExhaust = smoothExhaustF(rawExhKey);
         ui_handleKey(k, smoothedKeyExhaust, sys.fanFinal);
+        panel_keyHandled();
         uiNeedRedraw = true;
     }
 
