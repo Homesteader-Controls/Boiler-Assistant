@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Host tests (burn engine and fan control)
+      - name: Host tests (burn engine, fan control, front panel)
         run: python3 tools/run_tests.py
       - name: Dashboard matches its source
         run: python3 tools/make_dashboard_gz.py --check
@@ -59,8 +59,27 @@ jobs:
             "Adafruit MAX31855 library@1.4.2" "Adafruit BusIO@1.17.4" \
             "LiquidCrystal_PCF8574@2.3.0" "ArduinoMqttClient@0.1.8" "ArduinoJson@7.4.3"
 
+      # The board's defines include the core's crash backtrace printer, which the
+      # firmware replaces with its own crash record (Watchdog.cpp). Leaving it out
+      # frees the flash that LED matrix and Modulino support needs (Panel.h).
       - name: Compile
-        run: arduino-cli compile --fqbn "$FQBN" --output-dir build --build-path build/tmp "$SKETCH"
+        run: |
+          defines=$(arduino-cli board details --fqbn "$FQBN" --show-properties \
+            | sed -n 's/^build\.defines=//p' | sed 's/ *-DBACKTRACE_SUPPORT//')
+          case "$defines" in
+            *-DARDUINO_UNOR4_WIFI*) echo "Board defines: $defines" ;;
+            *) echo "::error::Unexpected board defines: $defines"; exit 1 ;;
+          esac
+          arduino-cli compile --fqbn "$FQBN" --output-dir build --build-path build/tmp \
+            --build-property "build.defines=$defines" "$SKETCH"
+
+      - name: Check LED matrix and Modulino support is built in
+        run: |
+          nm_tool="$(find ~/.arduino15/packages/arduino/tools/arm-none-eabi-gcc -name arm-none-eabi-nm -type f | head -1)"
+          if ! "$nm_tool" "build/tmp/$SKETCH.ino.elf" | grep -q '_Z10panel_initv'; then
+            echo "::error::panel_init is missing: the build still has BACKTRACE_SUPPORT"
+            exit 1
+          fi
 
       - name: Report flash use
         run: |
