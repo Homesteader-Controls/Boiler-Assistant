@@ -13,7 +13,6 @@
 #include "Sensors.h"
 #include "Pinout.h"
 #include "EEPROMStorage.h"
-#include <WiFiS3.h>
 #include "WiFiProvisioning.h"
 #include "OTAUpdater.h"
 #include "DataLogger.h"
