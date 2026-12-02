@@ -1,9 +1,5 @@
 // Host tests for the burn engine and fan control (BurnEngine.cpp, FanControl.cpp).
-// Each test runs in its own process (see tools/run_tests.py), so the modules'
-// internal state starts fresh every time.
-//
-//   tests.exe --list     print test names
-//   tests.exe <name>     run one test; exit code 0 = pass
+#include "TestFramework.h"
 #include "FakeBoard.h"
 
 #include "BurnEngine.h"
@@ -12,22 +8,7 @@
 #include "Pinout.h"
 #include "SystemData.h"
 
-/* ------------------------------------------------------------------ */
-/*  Minimal test framework                                             */
-/* ------------------------------------------------------------------ */
-struct TestCase { const char* name; void (*run)(); };
-static TestCase registry[64];
-static int registered = 0;
-static int failures = 0;
-
-struct Register {
-    Register(const char* name, void (*run)()) { registry[registered++] = {name, run}; }
-};
-#define TEST(name) static void name(); static Register register_##name(#name, name); static void name()
-
 static void report();
-#define CHECK(cond) do { if (!(cond)) { \
-    printf("  FAIL line %d: %s\n", __LINE__, #cond); report(); ++failures; } } while (0)
 
 /* ------------------------------------------------------------------ */
 /*  Rig: one boiler, driven the way loop() drives the real firmware    */
@@ -43,6 +24,7 @@ struct Rig {
     int fan = 0;
 
     explicit Rig(RunMode mode) {
+        test_failureContext = report;
         systemdata_init();
         sys.controlMode = mode;
         sys.exhaustSetpoint = 450;  // HOLD band 440-460 F
@@ -360,24 +342,4 @@ TEST(hot_flue_stops_fan_in_fan_off_mode_with_minimum_off_time) {
     CHECK(rig.fan == 0);  // 60 s minimum off time
     rig.runFor(45000);
     CHECK(rig.fan > 0);
-}
-
-/* ------------------------------------------------------------------ */
-int main(int argc, char** argv) {
-    if (argc == 2 && strcmp(argv[1], "--list") == 0) {
-        for (int i = 0; i < registered; ++i) printf("%s\n", registry[i].name);
-        return 0;
-    }
-    if (argc == 2) {
-        for (int i = 0; i < registered; ++i) {
-            if (strcmp(argv[1], registry[i].name) == 0) {
-                registry[i].run();
-                return failures ? 1 : 0;
-            }
-        }
-        printf("unknown test: %s\n", argv[1]);
-        return 2;
-    }
-    printf("usage: %s --list | <test name>\n", argv[0]);
-    return 2;
 }

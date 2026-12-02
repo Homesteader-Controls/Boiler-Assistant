@@ -3,9 +3,10 @@
 
     python tools/run_tests.py
 
-Compiles the real BurnEngine.cpp and FanControl.cpp for this computer, with
-small stand-ins for the Arduino API and the board (tests/host), then runs
-every test in its own process so no state leaks between tests.
+Compiles the real firmware sources under test (burn engine, fan control,
+matrix text) for this computer, with small stand-ins for the Arduino API and
+the board (tests/host), then runs every test in its own process so no state
+leaks between tests.
 
 Uses g++ or clang++ when found on PATH, otherwise Microsoft Visual C++ from a
 Visual Studio install (found with vswhere). Exit code 0 means every test passed.
@@ -21,13 +22,16 @@ SKETCH = ROOT / "BoilerAssistant_3_3_Total_Domination"
 TESTS = ROOT / "tests"
 BUILD = TESTS / ".build"
 SOURCES = [
+    TESTS / "TestMain.cpp",
     TESTS / "test_burn_control.cpp",
+    TESTS / "test_matrix_text.cpp",
     TESTS / "host" / "FakeBoard.cpp",
     SKETCH / "BurnEngine.cpp",
     SKETCH / "FanControl.cpp",
     SKETCH / "SystemData.cpp",
+    SKETCH / "MatrixText.cpp",
 ]
-EXE = BUILD / ("burn_control_tests" + (".exe" if os.name == "nt" else ""))
+EXE = BUILD / ("firmware_tests" + (".exe" if os.name == "nt" else ""))
 
 
 def msvc_environment():
