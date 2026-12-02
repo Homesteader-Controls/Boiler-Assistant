@@ -169,7 +169,7 @@ function diagnosticCodes(s){
 }
 function diagnosticReport(s){
  const fields=['fan_diag','burn_state_text','safety_text','fan_demand','fan_final','exhaust_raw','exhaust_smooth','tank_temp','adaptive_learning','adaptive_slope','adaptive_learning_status','exhaust_sensor_ok','tank_sensor_ok','wifi_ok','rssi','loop_last_ms','loop_max_ms','network_last_ms','network_max_ms'];
- return ['Boiler Assistant 3.4 diagnostics',new Date().toISOString(),'Software observations only; not fan-speed or mains-wiring verification.',...diagnosticCodes(s),...(s?fields.filter(k=>Object.prototype.hasOwnProperty.call(s,k)).map(k=>k+': '+s[k]):[])].join('\n');
+ return ['Boiler Assistant )rawliteral" FW_VERSION R"rawliteral( )rawliteral" FW_CODENAME R"rawliteral( diagnostics',new Date().toISOString(),'Software observations only; not fan-speed or mains-wiring verification.',...diagnosticCodes(s),...(s?fields.filter(k=>Object.prototype.hasOwnProperty.call(s,k)).map(k=>k+': '+s[k]):[])].join('\n');
 }
 function renderExhaust(s){
  const gauge=document.getElementById('exhaustGauge'),value=s.exhaust_smooth,target=s.exhaust_setpoint,band=s.deadband;
