@@ -82,3 +82,39 @@ TEST(matrix_text_width_is_four_pixels_per_character) {
     CHECK(matrixtext_width("") == 0);
     CHECK(matrixtext_width("TANK 172F") == 36);
 }
+
+// The grayscale pixel at (x, y): 8 rows of 12, two per byte, left one high.
+static uint8_t grayPixel(const uint8_t* frame, uint8_t x, uint8_t y) {
+    uint8_t pixel = y * 12 + x;
+    return (pixel % 2) ? (frame[pixel / 2] & 0x0F) : (frame[pixel / 2] >> 4);
+}
+
+TEST(matrix_grayscale_puts_two_pixels_in_a_byte_left_one_high) {
+    uint8_t columns[12] = {0};
+    uint8_t frame[MATRIX_GRAYSCALE_BYTES];
+    columns[0] = 0x01;   // top left
+    columns[11] = 0x80;  // bottom right
+    matrixtext_toGrayscale(columns, 9, frame);
+    CHECK(frame[0] == 0x90);
+    CHECK(frame[MATRIX_GRAYSCALE_BYTES - 1] == 0x09);
+    for (uint8_t i = 1; i < MATRIX_GRAYSCALE_BYTES - 1; ++i) CHECK(frame[i] == 0);
+    columns[1] = 0x01;   // second pixel of the top row
+    matrixtext_toGrayscale(columns, 9, frame);
+    CHECK(frame[0] == 0x99);
+}
+
+TEST(matrix_grayscale_matches_the_columns) {
+    uint8_t columns[STRIP];
+    uint8_t frame[MATRIX_GRAYSCALE_BYTES];
+    matrixtext_render("B7%", 0, columns, 12);
+    matrixtext_toGrayscale(columns, 6, frame);
+    for (uint8_t y = 0; y < 8; ++y)
+        for (uint8_t x = 0; x < 12; ++x) CHECK(grayPixel(frame, x, y) == (lit(columns, x, y) ? 6 : 0));
+}
+
+TEST(matrix_grayscale_caps_the_level) {
+    uint8_t columns[12] = {0x01};
+    uint8_t frame[MATRIX_GRAYSCALE_BYTES];
+    matrixtext_toGrayscale(columns, 200, frame);
+    CHECK(frame[0] == (MATRIX_LEVEL_MAX << 4));
+}

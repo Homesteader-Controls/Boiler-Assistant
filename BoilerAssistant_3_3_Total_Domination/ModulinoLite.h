@@ -30,12 +30,13 @@ bool modulino_knobRead(int16_t& position, bool& pressed);
 bool modulino_buzzerBegin();
 void modulino_buzzerTone(uint32_t hz, uint32_t ms);
 
-// LED Matrix (blue LEDs), landscape: 12 columns from the left, one byte each,
-// bit 0 the top row. That is the node's native order; Arduino_Modulino's
-// "horizontal" mode converts to it, and its default "vertical" mode turns the
-// picture 90 degrees. The node also has a 16-level grayscale mode (48-byte
-// frames), not used here.
+// LED Matrix (blue LEDs), landscape: show() takes 12 columns from the left,
+// one byte each, bit 0 the top row (as MatrixText.h draws them). The node
+// runs in its grayscale mode so the blue can be dimmed: setLevel() takes 1
+// (dimmest) to 15 (full, the default) for lit pixels. On the bench, full
+// brightness was the closest match to the red board matrix.
 bool modulino_matrixBegin();
+void modulino_matrixSetLevel(uint8_t level);
 bool modulino_matrixShow(const uint8_t frame[MATRIX_FRAME_BYTES]);
 
 #endif

@@ -22,4 +22,14 @@ uint16_t matrixtext_width(const char* text);
 // offset starts the text further right, so it can scroll in from the edge.
 void matrixtext_render(const char* text, int16_t offset, uint8_t* columns, uint8_t width);
 
+// Grayscale frames for the Modulino LED Matrix: 8 rows of 12 pixels from the
+// top left, two pixels per byte with the left one in the high nibble, 0 off
+// to 15 brightest.
+static const uint8_t MATRIX_GRAYSCALE_BYTES = 48;
+static const uint8_t MATRIX_LEVEL_MAX = 15;
+
+// Converts 12 columns (as above) to a grayscale frame with every lit pixel at
+// `level`. Levels above MATRIX_LEVEL_MAX are treated as MATRIX_LEVEL_MAX.
+void matrixtext_toGrayscale(const uint8_t columns[12], uint8_t level, uint8_t frame[MATRIX_GRAYSCALE_BYTES]);
+
 #endif

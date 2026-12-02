@@ -2,6 +2,7 @@
  * Boiler Assistant - minimal Modulino drivers. See ModulinoLite.h.
  */
 #include "ModulinoLite.h"
+#include "MatrixText.h"
 #include <Wire.h>
 #include <string.h>
 
@@ -16,11 +17,11 @@
 static const uint8_t KNOB_ADDRESSES[] = { 0x3A, 0x3B };
 static const uint8_t BUZZER_ADDRESS = 0x1E;
 static const uint8_t MATRIX_ADDRESS = 0x39;
-static const uint8_t MATRIX_GRAYSCALE_FRAME_BYTES = 48;
 
 static uint8_t knobAddress = 0;
 static bool buzzerReady = false;
 static bool matrixReady = false;
+static uint8_t matrixLevel = MATRIX_LEVEL_MAX;
 
 static bool present(uint8_t address) {
     QWIIC.beginTransmission(address);
@@ -96,14 +97,22 @@ void modulino_buzzerTone(uint32_t hz, uint32_t ms) {
 bool modulino_matrixBegin() {
     uint8_t mode[3];
     if (!readNode(MATRIX_ADDRESS, mode, sizeof(mode))) return false;
-    // Select monochrome. The node expects a message the size of a frame in
+    // Select grayscale. The node expects a message the size of a frame in
     // the mode it is in now: 48 bytes in grayscale ("GS4"), otherwise 12.
-    uint8_t message[MATRIX_GRAYSCALE_FRAME_BYTES] = { 'M', 'O', 'N' };
-    uint8_t length = memcmp(mode, "GS4", 3) == 0 ? MATRIX_GRAYSCALE_FRAME_BYTES : MATRIX_FRAME_BYTES;
+    uint8_t message[MATRIX_GRAYSCALE_BYTES] = { 'G', 'S', '4' };
+    uint8_t length = memcmp(mode, "GS4", 3) == 0 ? MATRIX_GRAYSCALE_BYTES : MATRIX_FRAME_BYTES;
     matrixReady = writeNode(MATRIX_ADDRESS, message, length);
+    if (matrixReady) delay(1);  // Arduino_Modulino waits this long for the switch
     return matrixReady;
 }
 
+void modulino_matrixSetLevel(uint8_t level) {
+    matrixLevel = level < 1 ? 1 : (level > MATRIX_LEVEL_MAX ? MATRIX_LEVEL_MAX : level);
+}
+
 bool modulino_matrixShow(const uint8_t frame[MATRIX_FRAME_BYTES]) {
-    return matrixReady && writeNode(MATRIX_ADDRESS, frame, MATRIX_FRAME_BYTES);
+    if (!matrixReady) return false;
+    uint8_t grayscale[MATRIX_GRAYSCALE_BYTES];
+    matrixtext_toGrayscale(frame, matrixLevel, grayscale);
+    return writeNode(MATRIX_ADDRESS, grayscale, sizeof(grayscale));
 }

@@ -24,3 +24,16 @@ void matrixtext_render(const char* text, int16_t offset, uint8_t* columns, uint8
         columns[x] = drawn ? (uint8_t)(glyphColumn(text[index], part) << MATRIX_TEXT_TOP_ROW) : 0;
     }
 }
+
+void matrixtext_toGrayscale(const uint8_t columns[12], uint8_t level, uint8_t frame[MATRIX_GRAYSCALE_BYTES]) {
+    if (level > MATRIX_LEVEL_MAX) level = MATRIX_LEVEL_MAX;
+    memset(frame, 0, MATRIX_GRAYSCALE_BYTES);
+    for (uint8_t y = 0; y < 8; ++y) {
+        for (uint8_t x = 0; x < 12; ++x) {
+            if (columns[x] & (1 << y)) {
+                uint8_t pixel = y * 12 + x;
+                frame[pixel / 2] |= (pixel % 2) ? level : (uint8_t)(level << 4);
+            }
+        }
+    }
+}
