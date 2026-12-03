@@ -12,15 +12,13 @@
 #endif
 
 // 7-bit addresses. Arduino_Modulino lists them doubled (Knob 0x74/0x76,
-// Buzzer 0x3C) and halves them when it scans; the matrix uses 0x39 as is.
+// Buzzer 0x3C) and halves them when it scans; matrices use theirs as is.
 static const uint8_t KNOB_ADDRESSES[] = { 0x3A, 0x3B };
 static const uint8_t BUZZER_ADDRESS = 0x1E;
-static const uint8_t MATRIX_ADDRESS = 0x39;
 static const uint8_t MATRIX_GRAYSCALE_FRAME_BYTES = 48;
 
 static uint8_t knobAddress = 0;
 static bool buzzerReady = false;
-static bool matrixReady = false;
 
 static bool present(uint8_t address) {
     QWIIC.beginTransmission(address);
@@ -93,18 +91,20 @@ bool modulino_buzzerTone(uint32_t hz, uint32_t ms) {
     return writeNode(BUZZER_ADDRESS, data, sizeof(data));
 }
 
-bool modulino_matrixBegin() {
+bool modulino_matrixBegin(uint8_t address) {
     uint8_t mode[3];
-    if (!readNode(MATRIX_ADDRESS, mode, sizeof(mode))) return false;
+    if (!readNode(address, mode, sizeof(mode))) return false;
+    // A matrix reports its mode. Anything else at the address is left alone.
+    bool grayscale = memcmp(mode, "GS4", 3) == 0;
+    if (!grayscale && memcmp(mode, "MON", 3) != 0) return false;
     // Select on/off ("MON"). The node expects a message the size of a frame
-    // in the mode it is in now: 48 bytes in grayscale ("GS4"), otherwise 12.
+    // in the mode it is in now: 48 bytes in grayscale, otherwise 12.
     uint8_t message[MATRIX_GRAYSCALE_FRAME_BYTES] = { 'M', 'O', 'N' };
-    uint8_t length = memcmp(mode, "GS4", 3) == 0 ? MATRIX_GRAYSCALE_FRAME_BYTES : MATRIX_FRAME_BYTES;
-    matrixReady = writeNode(MATRIX_ADDRESS, message, length);
-    if (matrixReady) delay(1);  // Arduino_Modulino waits this long for the switch
-    return matrixReady;
+    if (!writeNode(address, message, grayscale ? MATRIX_GRAYSCALE_FRAME_BYTES : MATRIX_FRAME_BYTES)) return false;
+    delay(1);  // Arduino_Modulino waits this long for the switch
+    return true;
 }
 
-bool modulino_matrixShow(const uint8_t frame[MATRIX_FRAME_BYTES]) {
-    return matrixReady && writeNode(MATRIX_ADDRESS, frame, MATRIX_FRAME_BYTES);
+bool modulino_matrixShow(uint8_t address, const uint8_t frame[MATRIX_FRAME_BYTES]) {
+    return writeNode(address, frame, MATRIX_FRAME_BYTES);
 }

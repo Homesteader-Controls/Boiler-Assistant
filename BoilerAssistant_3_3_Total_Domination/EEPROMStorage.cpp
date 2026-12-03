@@ -195,6 +195,22 @@ static_assert(EEPROM_DAMPER_DELAY_ADDR >= EEPROM_BOOST_FAN_ADDR + EEPROM_BOOST_F
               EEPROM_DAMPER_DELAY_ADDR + EEPROM_DAMPER_DELAY_SIZE <= 1024,
               "damper delays must not overlap boost speeds or heat tracking");
 
+// Front panel (Panel.cpp): this marker hides the board's own LED matrix, for
+// builds that cover it. Anything else, as on a new or erased board, shows it.
+static const int EEPROM_BOARD_MATRIX_ADDR = 608;
+static const uint8_t BOARD_MATRIX_HIDDEN = 0xB0;
+static_assert(EEPROM_BOARD_MATRIX_ADDR >= EEPROM_DAMPER_DELAY_ADDR + EEPROM_DAMPER_DELAY_SIZE &&
+              EEPROM_BOARD_MATRIX_ADDR < 1024,
+              "board matrix setting must not overlap damper delays or heat tracking");
+
+bool eeprom_loadBoardMatrixHidden() {
+    return EEPROM.read(EEPROM_BOARD_MATRIX_ADDR) == BOARD_MATRIX_HIDDEN;
+}
+
+void eeprom_saveBoardMatrixHidden(bool hidden) {
+    EEPROM.update(EEPROM_BOARD_MATRIX_ADDR, hidden ? BOARD_MATRIX_HIDDEN : 0xFF);
+}
+
 static uint16_t damperDelayCrc(const uint8_t* bytes) {
     uint16_t crc = 0xFFFF;
     for (uint8_t i = 0; i < 12; ++i) {

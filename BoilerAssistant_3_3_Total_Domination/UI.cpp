@@ -957,6 +957,7 @@ void ui_handleKey(char k, double exhaustF, int fanPercent)
                 case 'B': uiState = UI_BOILER_MENU;     break;
                 case 'C': uiState = UI_ENV_MENU;        break;
                 case 'D': uiState = UI_SENSORS_MENU;    break;
+                case '0': panel_toggleBoardMatrix();   break;  // shield over the board's LED matrix
                 default: break;
             }
             break;

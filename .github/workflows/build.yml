@@ -62,6 +62,8 @@ jobs:
       # The board's defines include the core's crash backtrace printer, which the
       # firmware replaces with its own crash record (Watchdog.cpp). Leaving it out
       # frees the flash that LED matrix and Modulino support needs (Panel.h).
+      # -fno-threadsafe-statics drops the locking around function-local statics:
+      # the firmware runs one thread, and nothing initializes them from interrupts.
       - name: Compile
         run: |
           defines=$(arduino-cli board details --fqbn "$FQBN" --show-properties \
@@ -71,7 +73,8 @@ jobs:
             *) echo "::error::Unexpected board defines: $defines"; exit 1 ;;
           esac
           arduino-cli compile --fqbn "$FQBN" --output-dir build --build-path build/tmp \
-            --build-property "build.defines=$defines" "$SKETCH"
+            --build-property "build.defines=$defines" \
+            --build-property "compiler.cpp.extra_flags=-fno-threadsafe-statics" "$SKETCH"
 
       - name: Check LED matrix and Modulino support is built in
         run: |

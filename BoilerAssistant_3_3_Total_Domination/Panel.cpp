@@ -8,6 +8,7 @@
 #else
 
 #include "BoardMatrix.h"
+#include "EEPROMStorage.h"
 #include "MatrixText.h"
 #include "ModulinoLite.h"
 #include "PanelLogic.h"
@@ -20,12 +21,17 @@
 
 extern UIState uiState;
 
-static const uint8_t STRIP = 24;                 // board matrix, Modulino to its right
-static const uint8_t HALF = 12;
+// Modulino LED Matrices, left to right: 0x39 as they come, then addresses
+// given with Arduino's AddressChanger sketch. The board's own matrix, unless
+// hidden, is to the left of them all.
+static const uint8_t MATRIX_ADDRESSES[] = {MODULINO_MATRIX_ADDRESS, 0x40, 0x41, 0x42};
+static const uint8_t MATRICES = sizeof(MATRIX_ADDRESSES);
+static const uint8_t SEGMENT = 12;                    // columns per matrix
+static const uint8_t MAX_COLUMNS = SEGMENT * (MATRICES + 1);
 static const unsigned long STEP_MS = 150;        // scroll one pixel
 static const unsigned long HOLD_MS = 1000;       // pause on the start of the text
 static const uint8_t GAP = 12;                   // blank pixels before the text repeats
-static const unsigned long SELECTION_MS = 3000;  // how long a turn of the knob shows its key
+static const unsigned long SELECTION_MS = 3000;  // how long a knob turn or a notice shows
 static const unsigned long KNOB_POLL_MS = 20;
 static const unsigned long DETECT_MS = 5000;     // look for accessories plugged in
 static const unsigned long FLASH_MS = 500;
@@ -36,12 +42,14 @@ static const unsigned long ALARM_REPEAT_MS = 30000;
 static const uint8_t ALARM_BEEPS = 3;
 static const size_t TEXT_SIZE = 96;              // four joined LCD lines fit
 
-// A warning triangle with "!" for the red board matrix.
-static const uint8_t WARNING_ICON[HALF] = {
+// A warning triangle with "!", flashed during an alarm.
+static const uint8_t WARNING_ICON[SEGMENT] = {
     0x00, 0xC0, 0xB0, 0x8C, 0x82, 0xDD, 0xDD, 0x82, 0x8C, 0xB0, 0xC0, 0x00};
+static const uint8_t BLANK[SEGMENT] = {0};
 
 static bool started;
-static bool knobPresent, buzzerPresent, matrixPresent, boardStarted;
+static bool knobPresent, buzzerPresent, boardStarted, boardHidden;
+static bool matrixPresent[MATRICES];
 static unsigned long lastDetectMs, lastKnobPollMs;
 static int16_t knobPosition;
 static bool knobPositionKnown;
@@ -51,6 +59,8 @@ static bool selecting;          // the knob was turned: show the selected key
 static bool selectionChanged;
 static unsigned long lastTurnMs;
 static bool keyHandled;
+static const char* notice;      // a short message in place of the screen
+static unsigned long noticeMs;
 
 static char shown[TEXT_SIZE];   // on the matrices now
 static char pending[TEXT_SIZE]; // newer text for the same screen, shown from the next pass
@@ -69,6 +79,30 @@ static bool alarmWasActive;
 static uint8_t beepsLeft;
 static unsigned long nextBeepMs;
 
+// What the matrices show: `segments` matrices from the left (the board's
+// first, unless hidden); the first `icons` flash the warning, the next
+// `text` scroll the text, and any others stay dark.
+struct Layout {
+    uint8_t segments, icons, text;
+};
+
+static Layout layoutFor(bool alert, bool lcd) {
+    uint8_t modulinos = 0;
+    for (uint8_t i = 0; i < MATRICES; ++i) modulinos += matrixPresent[i];
+    Layout layout;
+    layout.segments = modulinos + (boardHidden ? 0 : 1);
+    if (!modulinos && lcd) {
+        // The LCD shows the text; the board's matrix only flashes alarms.
+        layout.icons = alert ? layout.segments : 0;
+        layout.text = 0;
+    } else {
+        // With two or more matrices, the leftmost flashes during an alarm.
+        layout.icons = (alert && layout.segments >= 2) ? 1 : 0;
+        layout.text = layout.segments - layout.icons;
+    }
+    return layout;
+}
+
 static void detect() {
     if (!knobPresent && modulino_knobBegin()) {
         knobPresent = true;
@@ -76,15 +110,18 @@ static void detect() {
         keywheel_reset(wheel);
     }
     if (!buzzerPresent) buzzerPresent = modulino_buzzerBegin();
-    if (!matrixPresent && modulino_matrixBegin()) {
-        matrixPresent = true;
-        redraw = true;
+    for (uint8_t i = 0; i < MATRICES; ++i) {
+        if (!matrixPresent[i] && modulino_matrixBegin(MATRIX_ADDRESSES[i])) {
+            matrixPresent[i] = true;
+            redraw = true;
+        }
     }
 }
 
 void panel_init() {
     modulino_beginBus();
     keywheel_reset(wheel);
+    boardHidden = eeprom_loadBoardMatrixHidden();
     lastState = uiState;
     detect();
     lastDetectMs = millis();
@@ -94,6 +131,14 @@ void panel_init() {
 void panel_keyHandled() { keyHandled = true; }
 
 char panel_lcdMarker() { return selecting ? keywheel_selected(wheel) : 0; }
+
+void panel_toggleBoardMatrix() {
+    boardHidden = !boardHidden;
+    eeprom_saveBoardMatrixHidden(boardHidden);
+    notice = boardHidden ? "BOARD MATRIX OFF" : "BOARD MATRIX ON";
+    noticeMs = millis();
+    selectionChanged = true;
+}
 
 char panel_readKey() {
     unsigned long now = millis();
@@ -168,6 +213,10 @@ static void selectionText(const char* const lines[4], bool home, char* out) {
             copyText(out, MENUS[key - 'A']);
             return;
         }
+        if (key == '0') {
+            copyText(out, "0: BOARD MATRIX");
+            return;
+        }
     } else if (paneltext_option(lines, key, out, TEXT_SIZE)) {
         return;
     }
@@ -184,20 +233,25 @@ static void restart(const char* text) {
     redraw = true;
 }
 
-static void showFrames(bool alert, bool lcd) {
-    uint8_t columns[STRIP];
-    uint8_t board[HALF];
-    bool textOnBoard = matrixPresent ? !alert : !lcd;
-    uint8_t width = matrixPresent ? (alert ? HALF : STRIP) : (lcd ? 0 : HALF);
+static const uint8_t* segmentFrame(const Layout& layout, uint8_t segment, const uint8_t* columns) {
+    if (segment < layout.icons) return flashOn ? WARNING_ICON : BLANK;
+    segment -= layout.icons;
+    return segment < layout.text ? columns + segment * SEGMENT : BLANK;
+}
+
+static void showFrames(const Layout& layout) {
+    uint8_t columns[MAX_COLUMNS];
+    uint8_t width = layout.text * SEGMENT;
     // Text that fits stands still: a gap as wide as the matrices hides the repeat.
     if (width) matrixtext_renderLoop(shown, offset, matrixtext_width(shown) <= width ? width : GAP, columns, width);
-    if (textOnBoard) memcpy(board, columns, HALF);
-    else if (alert && flashOn) memcpy(board, WARNING_ICON, HALF);
-    else memset(board, 0, HALF);
-    bool boardNeeded = textOnBoard || alert;
-    if (!boardStarted && boardNeeded) boardStarted = boardmatrix_begin();
-    if (boardStarted) boardmatrix_show(board);
-    if (matrixPresent && !modulino_matrixShow(alert ? columns : columns + HALF)) matrixPresent = false;
+    uint8_t segment = 0;
+    const uint8_t* board = boardHidden ? BLANK : segmentFrame(layout, segment++, columns);
+    if (!boardStarted && board != BLANK) boardStarted = boardmatrix_begin();
+    boardmatrix_show(board);
+    for (uint8_t i = 0; i < MATRICES; ++i) {
+        if (matrixPresent[i] && !modulino_matrixShow(MATRIX_ADDRESSES[i], segmentFrame(layout, segment++, columns)))
+            matrixPresent[i] = false;  // looked for again by detect()
+    }
 }
 
 void panel_show(const char* l1, const char* l2, const char* l3, const char* l4) {
@@ -212,10 +266,12 @@ void panel_show(const char* l1, const char* l2, const char* l3, const char* l4) 
     bool lcd = ui_lcdOnline();
     bool home = uiState == UI_HOME && !alert;
     alarmBeeps(alert, now);
-    uint8_t layout = (matrixPresent ? 1 : 0) | (lcd ? 2 : 0) | (alert ? 4 : 0);
-    if (layout != lastLayout) {
-        lastLayout = layout;
-        redraw = true;  // e.g. blank the board matrix when the Modulino is unplugged
+    Layout layout = layoutFor(alert, lcd);
+    uint8_t key = (boardHidden ? 1 : 0) | (lcd ? 2 : 0) | (alert ? 4 : 0);
+    for (uint8_t i = 0; i < MATRICES; ++i) key |= matrixPresent[i] ? (8 << i) : 0;
+    if (key != lastLayout) {
+        lastLayout = key;
+        redraw = true;  // e.g. blank a matrix that no longer shows anything
     }
 
     bool newScreen = uiState != lastState || alert != lastAlert;
@@ -225,13 +281,18 @@ void panel_show(const char* l1, const char* l2, const char* l3, const char* l4) 
         selecting = false;
         selectionChanged = true;
     }
+    if (notice && now - noticeMs >= SELECTION_MS) {
+        notice = nullptr;
+        selectionChanged = true;
+    }
     uint8_t changed = 0;
     while (changed < 4 && strncmp(lines[changed], previous[changed], 20) == 0) ++changed;
     bool restartText = newScreen || selectionChanged || (keyHandled && changed < 4);
     if (restartText) joinFirst = (newScreen || selectionChanged) ? 0 : changed;
 
     char text[TEXT_SIZE];
-    if (selecting) selectionText(lines, home, text);
+    if (notice) copyText(text, notice);
+    else if (selecting) selectionText(lines, home, text);
     else if (home) homeText(lines, text, sizeof(text));
     else paneltext_join(lines, joinFirst, 4, text, sizeof(text));
 
@@ -247,20 +308,15 @@ void panel_show(const char* l1, const char* l2, const char* l3, const char* l4) 
         previous[i][20] = '\0';
     }
 
-    // Nothing to show: an LCD, no Modulino matrix, no alarm.
-    if (!matrixPresent && lcd && !alert) {
-        if (boardStarted && redraw) showFrames(alert, lcd);
-        redraw = false;
-        return;
-    }
-
     bool flash = (now / FLASH_MS) % 2 == 0;
-    if (alert && flash != flashOn) {
+    if (layout.icons && flash != flashOn) {
         flashOn = flash;
         redraw = true;
     }
-    uint8_t width = matrixPresent ? (alert ? HALF : STRIP) : HALF;
-    if (matrixtext_width(shown) <= width) {
+    uint8_t width = layout.text * SEGMENT;
+    if (!width) {
+        // No text on the matrices.
+    } else if (matrixtext_width(shown) <= width) {
         // Fits without scrolling: show changes at once.
         offset = 0;
         if (strcmp(shown, pending) != 0) {
@@ -282,7 +338,7 @@ void panel_show(const char* l1, const char* l2, const char* l3, const char* l4) 
             copyText(shown, pending);
         }
     }
-    if (redraw) showFrames(alert, lcd);
+    if (redraw) showFrames(layout);
     redraw = false;
 }
 

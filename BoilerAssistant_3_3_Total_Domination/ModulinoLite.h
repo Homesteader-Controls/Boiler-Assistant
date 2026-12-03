@@ -35,8 +35,11 @@ bool modulino_buzzerTone(uint32_t hz, uint32_t ms);
 // one byte each, bit 0 the top row (as MatrixText.h draws them). It runs in
 // the node's on/off mode, at full brightness: the closest match to the red
 // board matrix on the bench. (The node can also dim; see
-// matrixtext_toGrayscale().)
-bool modulino_matrixBegin();
-bool modulino_matrixShow(const uint8_t frame[MATRIX_FRAME_BYTES]);
+// matrixtext_toGrayscale().) New matrices answer at 0x39; Arduino's
+// AddressChanger sketch gives more matrices addresses of their own.
+// Both return false if the matrix did not answer.
+static const uint8_t MODULINO_MATRIX_ADDRESS = 0x39;
+bool modulino_matrixBegin(uint8_t address);
+bool modulino_matrixShow(uint8_t address, const uint8_t frame[MATRIX_FRAME_BYTES]);
 
 #endif

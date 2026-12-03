@@ -98,4 +98,10 @@ bool eeprom_saveProvisioning(const RuntimeCredentials& credentials,
  * ============================================================ */
 void eeprom_savePushNotify();
 
+/* ============================================================
+ *  FRONT PANEL (the board's LED matrix covered by a hat)
+ * ============================================================ */
+bool eeprom_loadBoardMatrixHidden();
+void eeprom_saveBoardMatrixHidden(bool hidden);
+
 #endif

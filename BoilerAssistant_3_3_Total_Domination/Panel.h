@@ -1,11 +1,14 @@
 /*
  * Boiler Assistant - front panel accessories, found automatically:
  *
- *   - LED matrices: the UNO R4 WiFi's own (red) and a Modulino LED Matrix
- *     (blue) to its right scroll what the LCD shows, as one 24-column strip.
- *     During an alarm the red matrix flashes a warning and the text moves to
- *     the blue one. With no LCD and no Modulino matrix, the board's matrix
- *     shows the text alone.
+ *   - LED matrices: the UNO R4 WiFi's own (red) and up to four Modulino LED
+ *     Matrices (blue) in a row to its right scroll what the LCD shows, as
+ *     one strip. The Modulinos go left to right by address: 0x39 (as they
+ *     come), 0x40, 0x41, 0x42. During an alarm the leftmost matrix flashes a
+ *     warning and the text moves along. With no LCD and no Modulino matrix,
+ *     the board's matrix shows the text alone; with an LCD, it only flashes
+ *     alarms. Key 0 on the home screen hides the board's matrix, for builds
+ *     that cover it with a shield (saved).
  *   - Modulino Knob: a key wheel in place of, or as well as, the keypad
  *     (see PanelLogic.h). While turning, the matrices show what the selected
  *     key does and the LCD marks it at the end of its last line.
@@ -39,12 +42,15 @@ char panel_readKey();
 void panel_keyHandled();
 // The key the knob has selected, to mark on the LCD, or 0.
 char panel_lcdMarker();
+// Hides or shows the board's own LED matrix (home screen, key 0), and saves it.
+void panel_toggleBoardMatrix();
 #else
 inline void panel_init() {}
 inline void panel_show(const char*, const char*, const char*, const char*) {}
 inline char panel_readKey() { return 0; }
 inline void panel_keyHandled() {}
 inline char panel_lcdMarker() { return 0; }
+inline void panel_toggleBoardMatrix() {}
 #endif
 
 #endif
