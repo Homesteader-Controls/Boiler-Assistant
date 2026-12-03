@@ -1,14 +1,14 @@
 /*
  * Boiler Assistant - front panel accessories, found automatically:
  *
- *   - LED matrices: the UNO R4 WiFi's own (red) and up to four Modulino LED
- *     Matrices (blue) in a row to its right scroll what the LCD shows, as
- *     one strip. The Modulinos go left to right by address: 0x39 (as they
- *     come), 0x40, 0x41, 0x42. During an alarm the leftmost matrix flashes a
- *     warning and the text moves along. With no LCD and no Modulino matrix,
- *     the board's matrix shows the text alone; with an LCD, it only flashes
- *     alarms. Key 0 on the home screen hides the board's matrix, for builds
- *     that cover it with a shield (saved).
+ *   - LED matrices: up to four Modulino LED Matrices (blue), in a row to the
+ *     right of the UNO R4 WiFi's own (red), scroll what the LCD shows as one
+ *     strip. The Modulinos go left to right by address: 0x39 (as they come),
+ *     0x40, 0x41, 0x42. With an LCD, the board's matrix only flashes alarms;
+ *     with none, it joins the strip. During an alarm the leftmost matrix
+ *     flashes a warning (if there are two or more) and the text moves along.
+ *     Key 0 on the home screen hides the board's matrix, for builds that
+ *     cover it with a shield (saved).
  *   - Modulino Knob: a key wheel in place of, or as well as, the keypad
  *     (see PanelLogic.h). While turning, the matrices show what the selected
  *     key does and the LCD marks it at the end of its last line.

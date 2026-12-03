@@ -47,8 +47,8 @@ Release firmware finds these on its own, including when plugged in while running
 |---|---|---|
 | 20x4 I2C LCD | I2C (SDA/SCL) | The main display, as before. |
 | I2C keypad | I2C (SDA/SCL) | Menus and settings, as before. |
-| Built-in LED matrix | (on the board) | With no LCD, scrolls the readings and screens. With an LCD, flashes a warning during an alarm. If a shield covers it, press **0** on the home screen to stop using it (press again to undo; saved). |
-| Modulino LED Matrix (up to 4) | Qwiic | Mount them in a row to the right of the board's matrix: together they scroll text as one wide display. A single matrix works as it comes (address 0x39). For more, give them addresses 0x40, 0x41 and 0x42 with Arduino's AddressChanger example (Arduino_Modulino library); they go left to right in that order. During an alarm the leftmost matrix flashes a warning (the board's red one, unless hidden) and the text moves along. |
+| Built-in LED matrix | (on the board) | With no LCD, scrolls the readings and screens. With an LCD, it lights only to flash a warning during an alarm. If a shield covers it, press **0** on the home screen to stop using it (press again to undo; saved). |
+| Modulino LED Matrix (up to 4) | Qwiic | Mount them in a row to the right of the board's matrix: together they scroll text as one wide display (with no LCD, the board's matrix joins in). A single matrix works as it comes (address 0x39). For more, give them addresses 0x40, 0x41 and 0x42 with Arduino's AddressChanger example (Arduino_Modulino library); they go left to right in that order. During an alarm the leftmost matrix flashes a warning (the board's red one, unless hidden) and the text moves along. |
 | Modulino Knob | Qwiic | Replaces or joins the keypad. Turn to choose a key (the display shows what it does), press to send it, hold to go back or reset an alarm. |
 | Modulino Buzzer | Qwiic | Beeps three times every 30 seconds while an alarm waits to be reset. |
 

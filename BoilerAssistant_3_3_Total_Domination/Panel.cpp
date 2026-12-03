@@ -79,27 +79,22 @@ static bool alarmWasActive;
 static uint8_t beepsLeft;
 static unsigned long nextBeepMs;
 
-// What the matrices show: `segments` matrices from the left (the board's
-// first, unless hidden); the first `icons` flash the warning, the next
-// `text` scroll the text, and any others stay dark.
+// What the matrices show, from the left (the board's first, unless hidden):
+// `warning` matrices for alarms (flashing during one, dark otherwise), then
+// `text` matrices of text. Any others stay dark.
 struct Layout {
-    uint8_t segments, icons, text;
+    uint8_t warning, text;
+    bool alert;
 };
 
 static Layout layoutFor(bool alert, bool lcd) {
-    uint8_t modulinos = 0;
-    for (uint8_t i = 0; i < MATRICES; ++i) modulinos += matrixPresent[i];
-    Layout layout;
-    layout.segments = modulinos + (boardHidden ? 0 : 1);
-    if (!modulinos && lcd) {
-        // The LCD shows the text; the board's matrix only flashes alarms.
-        layout.icons = alert ? layout.segments : 0;
-        layout.text = 0;
-    } else {
-        // With two or more matrices, the leftmost flashes during an alarm.
-        layout.icons = (alert && layout.segments >= 2) ? 1 : 0;
-        layout.text = layout.segments - layout.icons;
-    }
+    uint8_t segments = boardHidden ? 0 : 1;
+    for (uint8_t i = 0; i < MATRICES; ++i) segments += matrixPresent[i];
+    Layout layout = {0, 0, alert};
+    // With an LCD to show the text, the board's red matrix only flashes
+    // alarms. Otherwise, with two or more matrices, the leftmost does.
+    if ((lcd && !boardHidden) || (alert && segments >= 2)) layout.warning = 1;
+    layout.text = segments - layout.warning;
     return layout;
 }
 
@@ -234,8 +229,8 @@ static void restart(const char* text) {
 }
 
 static const uint8_t* segmentFrame(const Layout& layout, uint8_t segment, const uint8_t* columns) {
-    if (segment < layout.icons) return flashOn ? WARNING_ICON : BLANK;
-    segment -= layout.icons;
+    if (segment < layout.warning) return (layout.alert && flashOn) ? WARNING_ICON : BLANK;
+    segment -= layout.warning;
     return segment < layout.text ? columns + segment * SEGMENT : BLANK;
 }
 
@@ -309,7 +304,7 @@ void panel_show(const char* l1, const char* l2, const char* l3, const char* l4) 
     }
 
     bool flash = (now / FLASH_MS) % 2 == 0;
-    if (layout.icons && flash != flashOn) {
+    if (layout.warning && layout.alert && flash != flashOn) {
         flashOn = flash;
         redraw = true;
     }
